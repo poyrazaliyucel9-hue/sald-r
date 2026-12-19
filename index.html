@@ -1,0 +1,1886 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Renkli Vadi 3D — Ülke, Fabrika & Savaş</title>
+  <style>
+    :root {
+      --panel: rgba(255, 255, 255, 0.92);
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.14);
+      --sky: #0284c7;
+      --mint: #059669;
+      --gold: #d97706;
+      --war: #e11d48;
+      --boom: #ea580c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 55%, #fef08a 100%);
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    #startModal, #gameOverModal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(8px);
+    }
+    #gameOverModal { display: none; z-index: 60; }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+      border: 1px solid var(--border);
+    }
+    .modal-card h1 { margin: 0 0 6px; font-size: 23px; color: #0369a1; }
+    .modal-card p { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      font: inherit;
+      font-weight: 600;
+    }
+    .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+    .mode-btn {
+      padding: 11px;
+      border-radius: 13px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mode-btn.active { border-color: var(--sky); background: #e0f2fe; color: #0369a1; }
+    .row-inline { display: flex; gap: 8px; align-items: center; }
+    .room-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .room-code-badge {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+    .start-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 13px;
+      border: 0;
+      background: linear-gradient(90deg, #0ea5e9, #10b981);
+      color: #fff;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 11px;
+      gap: 9px;
+      z-index: 10;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: flex-start; }
+    .top-right-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 340px;
+      pointer-events: none;
+    }
+    .card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 7px 11px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .stat { font-size: 12.5px; font-weight: 700; display: flex; gap: 4px; align-items: center; }
+    .stat span { color: #0369a1; }
+    .stat.gold span { color: #b45309; }
+    .stat.ok span { color: #047857; }
+    .stat.war span { color: #be123c; }
+    button, input.hud-input {
+      pointer-events: auto;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      padding: 6px 9px;
+    }
+    button {
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    button:hover { background: #f1f5f9; transform: translateY(-1px); }
+    button.active { background: var(--sky); color: #fff; border-color: var(--sky); }
+    button.boom { background: var(--boom); color: #fff; border-color: var(--boom); }
+    button.war { background: var(--war); color: #fff; border-color: var(--war); }
+    button.green { background: var(--mint); color: #fff; border-color: var(--mint); }
+    button.gold-btn { background: var(--gold); color: #fff; border-color: var(--gold); }
+    input.hud-input { width: 96px; text-transform: uppercase; }
+
+    .collapsible-box {
+      width: auto;
+      max-width: 330px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px 10px;
+    }
+    .collapsible-box:not(.collapsed) {
+      width: 100%;
+    }
+    .build-box {
+      max-width: 100%;
+      width: auto;
+      padding: 6px 10px;
+    }
+    .build-box:not(.collapsed) {
+      width: auto;
+      max-width: min(860px, calc(100vw - 24px));
+    }
+    .build-box .box-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .box-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      user-select: none;
+    }
+    .chev-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 900;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid rgba(2, 132, 199, 0.25);
+      flex-shrink: 0;
+    }
+    .collapsible-box:not(.collapsed) .chev-btn {
+      transform: rotate(90deg);
+      background: var(--sky);
+      color: #fff;
+    }
+    .collapsible-box.collapsed .box-body {
+      display: none;
+    }
+    .box-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .req-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 11.5px; background: #f8fafc; padding: 5px 8px; border-radius: 8px;
+      border: 1px solid rgba(15,23,42,0.08);
+    }
+    .req-item button { padding: 3px 7px; font-size: 10.5px; }
+
+    .people-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .people-cell {
+      background: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 8px;
+      padding: 5px 7px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #multiRow {
+      width: auto;
+      max-width: 330px;
+      pointer-events: none;
+    }
+    .multi-mini {
+      max-height: 190px;
+      overflow-y: auto;
+      font-size: 11px;
+    }
+    .multi-mini .nations-bar {
+      max-height: 82px;
+      overflow-y: auto;
+    }
+    .multi-mini .nation-pill {
+      font-size: 10.5px;
+      padding: 3px 7px;
+      gap: 4px;
+    }
+    .multi-join-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding-top: 5px;
+      border-top: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    .multi-mini input.hud-input {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+      padding: 4px 7px;
+      font-size: 10.5px;
+    }
+    .multi-mini button {
+      padding: 4px 8px;
+      font-size: 10.5px;
+    }
+
+    .nations-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .nation-pill {
+      display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1;
+    }
+    .nation-pill.mine { background: #dcfce7; color: #047857; }
+    .nation-pill.enemy { background: #ffe4e6; color: #be123c; }
+    .nation-pill button { padding: 2px 6px; font-size: 10px; border-radius: 7px; }
+
+    #toast {
+      position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 30;
+      background: rgba(15, 23, 42, 0.9); color: #fff; padding: 7px 15px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700; opacity: 0; transition: opacity 0.22s ease; pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="toast"></div>
+
+  <div id="startModal">
+    <div class="modal-card">
+      <h1>🏔️ Ülke, Fabrika & Savaş</h1>
+      <p>Tek kişilikte botsuz oyna. Çok oyunculuda önce <strong>Oda Kur</strong> ile rastgele kod üret, altındaki <strong>Odaya Katıl</strong> alanına arkadaşının kodunu yazıp katıl.</p>
+
+      <div class="field">
+        <label for="countryInput">Ülke Adı</label>
+        <input id="countryInput" maxlength="20" value="Güneş Cumhuriyeti" />
+      </div>
+      <div class="field">
+        <label for="flagSelect">Ülke Rengi</label>
+        <select id="flagSelect">
+          <option value="#0ea5e9">🟦 Gökyüzü Mavisi</option>
+          <option value="#10b981">🟩 Zümrüt Yeşili</option>
+          <option value="#f59e0b">🟨 Altın Sarısı</option>
+          <option value="#8b5cf6">🟪 Lavanta Moru</option>
+          <option value="#ec4899">🩷 Mercan Pembesi</option>
+        </select>
+      </div>
+      <div class="mode-grid">
+        <button type="button" class="mode-btn active" data-mode="solo">🧍 Tek Kişilik (Botsuz)</button>
+        <button type="button" class="mode-btn" data-mode="multi">🌐 Çok Oyunculu</button>
+      </div>
+
+      <div class="room-box" id="roomField" style="display:none;">
+        <div class="row-inline" style="justify-content:space-between;">
+          <button type="button" id="createRoomBtn" class="green">➕ Oda Kur</button>
+          <span class="room-code-badge" id="createdRoomBadge">Kod: -</span>
+          <button type="button" id="copyRoomBtn">📋 Kopyala</button>
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="joinRoomInput">Odaya Katıl (Oda kodunu buraya yaz)</label>
+          <div class="row-inline">
+            <input id="joinRoomInput" maxlength="10" placeholder="Örn: K7M2P9" style="text-transform:uppercase;" />
+            <button type="button" id="joinRoomBtn" class="active">Katıl</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="start-btn" id="startBtn">Ülkeyi Kur</button>
+    </div>
+  </div>
+
+  <div id="gameOverModal">
+    <div class="modal-card" style="text-align:center;">
+      <h1 style="color:#be123c;">🏳️ Ülke Battı!</h1>
+      <p>Mutluluk %20 ve altına düştü; tüm vatandaşlar ülkeyi terk etti.</p>
+      <button type="button" class="start-btn" onclick="location.reload()">Yeniden Başla</button>
+    </div>
+  </div>
+
+  <div class="hud" id="hud" style="display:none;">
+    <div class="row">
+      <div class="card">
+        <div class="stat">🏳️ <span id="hudCountry">-</span></div>
+        <div class="stat" id="hudRoomWrap" style="display:none;">🔑 Oda: <span id="hudRoom">-</span></div>
+        <div class="stat gold">💰 <span id="hudGold">0</span></div>
+        <div class="stat gold">🏭 <span id="hudFactoryRate">0/sn</span></div>
+        <div class="stat ok">👥 <span id="hudPop">0</span></div>
+        <div class="stat">😊 <span id="hudHappy">100%</span></div>
+        <div class="stat war">🧳 Giden: <span id="hudLeft">0</span></div>
+        <div class="stat war">⚔️ <span id="hudArmy">0</span></div>
+        <div class="stat">🛡️ Duvar: <span id="hudWalls">0</span></div>
+        <div class="stat">⏱️ Üretim: <span id="hudBaseTimer">60s</span></div>
+        <div class="stat war">💸 Maaş: <span id="hudUpkeep">0/dk</span></div>
+        <div class="stat" id="hudWarStatus" style="display:none;">🔥 SAVAŞTA</div>
+      </div>
+
+      <div class="top-right-stack">
+        <div class="card collapsible-box collapsed" id="reqBox">
+          <div class="box-header">
+            <button type="button" class="chev-btn" data-toggle="reqBox" aria-label="Vatandaş İsteklerini Aç/Kapat">&gt;</button>
+            <span>📢 Vatandaş İstekleri</span>
+          </div>
+          <div class="box-body">
+            <div id="reqList"></div>
+          </div>
+        </div>
+
+        <div class="card collapsible-box collapsed" id="peopleBox">
+          <div class="box-header">
+            <button type="button" class="chev-btn" data-toggle="peopleBox" aria-label="Ülkedeki İnsanları Aç/Kapat">&gt;</button>
+            <span>👥 Ülkedeki İnsanlar</span>
+          </div>
+          <div class="box-body">
+            <div class="people-grid">
+              <div class="people-cell"><span>Nüfus</span><span id="pPop">0</span></div>
+              <div class="people-cell"><span>Mutluluk</span><span id="pHappy">0%</span></div>
+              <div class="people-cell"><span>Bereli Asker</span><span id="pArmy">0</span></div>
+              <div class="people-cell"><span>Giden</span><span id="pLeft">0</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="multiRow" style="display:none;">
+          <div class="card collapsible-box collapsed multi-mini" id="nationsBox">
+            <div class="box-header">
+              <button type="button" class="chev-btn" data-toggle="nationsBox" aria-label="Ülkeleri Aç/Kapat">&gt;</button>
+              <span>🌐 Ülkeler</span>
+            </div>
+            <div class="box-body">
+              <div class="nations-bar" id="nationsBar"></div>
+              <div class="multi-join-row">
+                <input id="hudRoomInput" class="hud-input" maxlength="10" placeholder="Oda kodu" />
+                <button type="button" id="hudJoinRoomBtn" class="active">Odaya Katıl</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card collapsible-box build-box" id="buildBox">
+        <div class="box-header">
+          <button type="button" class="chev-btn" data-toggle="buildBox" aria-label="Evler ve İnşaat Menüsünü Aç/Kapat">&gt;</button>
+          <span>🏗️ Evler &amp; Fabrikalar</span>
+        </div>
+        <div class="box-body" id="buildBar">
+          <button data-build="house" class="active">🏠 Ev (120)</button>
+          <button data-build="hospital">🏥 Hastane (260)</button>
+          <button data-build="factory">🏭 Fabrika (320 • 5/sn)</button>
+          <button data-build="base">🎖️ Askeri Alan (400)</button>
+          <button data-build="wall">🧱 Duvar (90)</button>
+          <button data-build="tunnel">🚇 Tünel (180)</button>
+          <button data-build="blast" class="boom">💣 Dağ Patlat (140)</button>
+          <button data-build="repair" class="green">🔧 Tamir (60)</button>
+          <button data-build="demolish">🧹 Yık</button>
+          <button data-build="target_building" class="gold-btn">🎯 Binaya Yönelt</button>
+          <button data-build="attack_people" class="war">🔫 Asker/İnsan Vur</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <button id="gatherBtn" class="green">📍 Askerleri Topla</button>
+        <button id="spreadAttackBtn" class="war">💥 Her Yere Dağıl</button>
+        <button id="ceasefireBtn" style="display:none;">🏳️ Ateşkes</button>
+        <button id="recallBtn">↩️ Askerleri Çek</button>
+        <button id="focusMineBtn">🏠 Ülkeme Dön</button>
+        <button id="rotateBtn">🔄 Döndür (R)</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.169.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    document.querySelectorAll(".chev-btn[data-toggle]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const box = document.getElementById(btn.dataset.toggle);
+        if (!box) return;
+        box.classList.toggle("collapsed");
+      });
+    });
+
+    const GRID = 14;
+    const CELL = 2.4;
+    const OFFSET = -((GRID - 1) * CELL) / 2;
+    const FACTORY_GOLD_PER_SEC = 5;
+    const MAX_SOLDIERS_PER_TILE = 3;
+
+    const BUILD_INFO = {
+      house:    { label: "Ev",           cost: 120, pop: 10, happy: -2, color: 0xfb7185, hp: 100 },
+      hospital: { label: "Hastane",      cost: 260, pop: 0,  happy: 16, color: 0x38bdf8, hp: 140 },
+      factory:  { label: "Fabrika",      cost: 320, pop: 4,  happy: -6, color: 0xf59e0b, hp: 160 },
+      base:     { label: "Askeri Alan",  cost: 400, pop: 0,  happy: -4, color: 0x10b981, hp: 180 },
+      wall:     { label: "Duvar",        cost: 90,  pop: 0,  happy: 1,  color: 0x64748b, hp: 220 },
+      tunnel:   { label: "Tünel",        cost: 180, pop: 0,  happy: 4,  color: 0x475569, hp: 150 }
+    };
+
+    const clientId = "u_" + Math.random().toString(36).slice(2, 9);
+    let selectedMode = "solo";
+    let pendingRoomCode = "";
+    let currentTool = "house";
+    let currentRot = 0;
+    let channel = null;
+    let warTargetId = null;
+    let warTimer = 0;
+    let isGameOver = false;
+    let gatherOrderActive = false;
+    let rallyPoint = null;
+    let spreadCooldown = 0;
+
+    const world = {
+      countryName: "Güneş Cumhuriyeti",
+      color: "#0ea5e9",
+      mode: "solo",
+      room: "",
+      gold: 650,
+      population: 10,
+      leftCount: 0,
+      happiness: 90,
+      bonusHappy: 0,
+      army: 4,
+      buildings: [],
+      mountains: new Set(),
+      requests: [],
+      cycleTimer: 60,
+      upkeepAcc: 0,
+      leaveAcc: 0
+    };
+
+    const remoteNations = new Map();
+    const remoteGroups = new Map();
+
+    const projectiles = [];
+    const floatingBars = [];
+    const localActors = [];
+    const remoteActors = new Map();
+
+    function makeRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function keyOf(gx, gz) { return `${gx},${gz}`; }
+
+    function isBorderBlockedByMountains(mountainsSet = world.mountains, buildingsList = world.buildings) {
+      const tunnelSet = new Set(
+        (buildingsList || []).filter(b => b.type === "tunnel").map(b => keyOf(b.gx, b.gz))
+      );
+      for (let i = 0; i < GRID; i++) {
+        const edges = [
+          keyOf(i, 0),
+          keyOf(i, GRID - 1),
+          keyOf(0, i),
+          keyOf(GRID - 1, i)
+        ];
+        for (const k of edges) {
+          if (!mountainsSet.has(k) && !tunnelSet.has(k)) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedMode = btn.dataset.mode;
+        document.getElementById("roomField").style.display = selectedMode === "multi" ? "flex" : "none";
+      });
+    });
+
+    document.getElementById("createRoomBtn").addEventListener("click", () => {
+      pendingRoomCode = makeRoomCode();
+      document.getElementById("createdRoomBadge").textContent = "Kod: " + pendingRoomCode;
+      document.getElementById("joinRoomInput").value = pendingRoomCode;
+      toast(`Yeni oda kuruldu: ${pendingRoomCode}`);
+    });
+
+    document.getElementById("copyRoomBtn").addEventListener("click", async () => {
+      const code = pendingRoomCode || document.getElementById("joinRoomInput").value.trim().toUpperCase();
+      if (!code) return toast("Kopyalanacak oda kodu yok!");
+      try {
+        await navigator.clipboard?.writeText(code);
+        toast(`📋 Oda kodu kopyalandı: ${code}`);
+      } catch {
+        toast(`Kod: ${code}`);
+      }
+    });
+
+    document.getElementById("joinRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("joinRoomInput").value.trim().toUpperCase();
+      if (!code) return toast("Önce oda kodunu yaz!");
+      pendingRoomCode = code;
+      document.getElementById("createdRoomBadge").textContent = "Hedef: " + code;
+      toast(`Odaya katılmaya hazır: ${code}`);
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      world.countryName = (document.getElementById("countryInput").value.trim() || "Yeni Ülke").slice(0, 20);
+      world.color = document.getElementById("flagSelect").value;
+      world.mode = selectedMode;
+      world.bonusHappy = 0;
+
+      if (world.mode === "multi") {
+        const typed = document.getElementById("joinRoomInput").value.trim().toUpperCase();
+        world.room = typed || pendingRoomCode || makeRoomCode();
+      } else {
+        world.room = "";
+      }
+
+      world.mountains.clear();
+      for (let gx = 0; gx < GRID; gx++) {
+        for (let gz = 0; gz < GRID; gz++) {
+          const distCenter = Math.hypot(gx - GRID / 2, gz - GRID / 2);
+          if (distCenter > 4.6 && ((gx * 7 + gz * 13) % 5 === 0 || gx === 0 || gx === GRID - 1 || gz === 0 || gz === GRID - 1)) {
+            world.mountains.add(keyOf(gx, gz));
+          }
+        }
+      }
+
+      world.buildings = [
+        { gx: 6, gz: 6, type: "house", rot: 0, hp: 100, maxHp: 100 },
+        { gx: 7, gz: 6, type: "factory", rot: 0, hp: 160, maxHp: 160 }
+      ];
+      generateRequests(2);
+
+      document.getElementById("startModal").style.display = "none";
+      document.getElementById("hud").style.display = "flex";
+      document.getElementById("multiRow").style.display = world.mode === "multi" ? "block" : "none";
+      document.getElementById("hudRoomWrap").style.display = world.mode === "multi" ? "flex" : "none";
+      document.getElementById("hudRoom").textContent = world.room;
+      document.getElementById("hudRoomInput").value = world.room;
+
+      if (world.mode === "multi") connectRoom();
+      rebuildTerrainAndBuildings();
+      syncLocalActors();
+      recalcStats();
+      updateHUD();
+      toast(world.mode === "multi" ? `Oda aktif! Kod: ${world.room}` : `${world.countryName} kuruldu!`);
+    });
+
+    document.getElementById("hudJoinRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("hudRoomInput").value.trim().toUpperCase();
+      if (!code) return toast("Oda kodunu yaz!");
+      world.mode = "multi";
+      world.room = code;
+      warTargetId = null;
+      warTimer = 0;
+      document.getElementById("multiRow").style.display = "block";
+      document.getElementById("hudRoomWrap").style.display = "flex";
+      document.getElementById("hudRoom").textContent = code;
+      connectRoom();
+      updateHUD();
+      toast(`${code} odasına katılındı!`);
+    });
+
+    const wrap = document.getElementById("canvas-wrap");
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xdbeafe, 0.0045);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 450);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xf0f9ff, 0xfef08a, 1.2));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    dirLight.position.set(28, 42, 24);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const myGroup = new THREE.Group();
+    scene.add(myGroup);
+
+    const island = new THREE.Mesh(
+      new THREE.CylinderGeometry(23, 26, 2.6, 42),
+      new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.88 })
+    );
+    island.position.y = -1.4;
+    island.receiveShadow = true;
+    myGroup.add(island);
+
+    const tiles = [];
+    const tileGeo = new THREE.BoxGeometry(CELL * 0.92, 0.22, CELL * 0.92);
+    for (let gx = 0; gx < GRID; gx++) {
+      for (let gz = 0; gz < GRID; gz++) {
+        const tile = new THREE.Mesh(
+          tileGeo,
+          new THREE.MeshStandardMaterial({ color: (gx + gz) % 2 === 0 ? 0xfef9c3 : 0xdcfce7 })
+        );
+        tile.position.set(OFFSET + gx * CELL, -0.08, OFFSET + gz * CELL);
+        tile.receiveShadow = true;
+        tile.userData = { gx, gz };
+        myGroup.add(tile);
+        tiles.push(tile);
+      }
+    }
+
+    const hoverBox = new THREE.Mesh(
+      new THREE.BoxGeometry(CELL * 0.98, 0.36, CELL * 0.98),
+      new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.32 })
+    );
+    hoverBox.visible = false;
+    myGroup.add(hoverBox);
+
+    const rallyMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.35, 24),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
+    );
+    rallyMarker.rotation.x = -Math.PI / 2;
+    rallyMarker.position.y = 0.08;
+    rallyMarker.visible = false;
+    myGroup.add(rallyMarker);
+
+    const terrainGroup = new THREE.Group();
+    const buildingsGroup = new THREE.Group();
+    const actorsGroup = new THREE.Group();
+    const effectsGroup = new THREE.Group();
+    myGroup.add(terrainGroup, buildingsGroup, actorsGroup);
+    scene.add(effectsGroup);
+
+    function makeTinyPersonMesh(role, colorHex) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.18, 0.42, 7),
+        new THREE.MeshStandardMaterial({ color: role === "soldier" ? colorHex : 0xf8fafc })
+      );
+      body.position.y = 0.21;
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfdba74 })
+      );
+      head.position.y = 0.54;
+      g.add(body, head);
+
+      if (role === "soldier") {
+        const beret = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.17, 0.19, 0.11, 8),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+        );
+        beret.position.set(0.03, 0.68, 0);
+        beret.rotation.z = -0.18;
+        g.add(beret);
+      }
+
+      g.userData = { isActor: true, role };
+      return g;
+    }
+
+    function createHpBar(worldPos, ratio = 1, duration = 2.6) {
+      const group = new THREE.Group();
+      const bg = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.6, 0.22),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      const fill = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.52, 0.15),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+      );
+      fill.position.z = 0.02;
+      group.add(bg, fill);
+      group.position.copy(worldPos);
+      effectsGroup.add(group);
+      const entry = { mesh: group, fill, life: duration, maxLife: duration };
+      floatingBars.push(entry);
+      setHpBarRatio(entry, ratio);
+      return entry;
+    }
+
+    function setHpBarRatio(entry, ratio) {
+      const clamped = Math.max(0, Math.min(1, ratio));
+      entry.fill.scale.x = Math.max(0.001, clamped);
+      entry.fill.position.x = -(1 - clamped) * 0.76;
+    }
+
+    function spawnProjectile(startVec, endVec, colorHex, onHit) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 6, 6),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      mesh.position.copy(startVec);
+      effectsGroup.add(mesh);
+      projectiles.push({ mesh, start: startVec.clone(), end: endVec.clone(), t: 0, speed: 2.2, onHit });
+    }
+
+    function spawnBurst(pos, colorHex = 0xf97316) {
+      const ring = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 8, 8),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 })
+      );
+      ring.position.copy(pos);
+      effectsGroup.add(ring);
+      floatingBars.push({ mesh: ring, fill: null, life: 0.45, maxLife: 0.45, isBurst: true });
+    }
+
+    function makeBuildingMesh(type, rot = 0) {
+      const g = new THREE.Group();
+      const info = BUILD_INFO[type];
+      if (type === "house") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 1.4), new THREE.MeshStandardMaterial({ color: info.color }));
+        body.position.y = 0.6;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.85, 4), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+        roof.position.y = 1.55; roof.rotation.y = Math.PI / 4;
+        g.add(body, roof);
+      } else if (type === "hospital") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.35, 1.5), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        body.position.y = 0.75;
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.8, 1.58), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        cross.position.y = 0.85;
+        g.add(body, cross);
+      } else if (type === "factory") {
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.15, 1.65), new THREE.MeshStandardMaterial({ color: info.color }));
+        hall.position.y = 0.65;
+        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.5, 10), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        chimney.position.set(0.55, 1.65, 0.4);
+        g.add(hall, chimney);
+      } else if (type === "base") {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.12, 0.35, 8), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+        pad.position.y = 0.2;
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x047857 }));
+        tower.position.y = 0.95;
+        g.add(pad, tower);
+      } else if (type === "wall") {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 0.55), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+        wall.position.y = 0.6;
+        g.add(wall);
+      } else if (type === "tunnel") {
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 1.5), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        arch.position.y = 0.45;
+        const hole = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 1.58), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        hole.position.y = 0.35;
+        g.add(arch, hole);
+      }
+      g.rotation.y = (rot * Math.PI) / 2;
+      return g;
+    }
+
+    function rebuildTerrainAndBuildings() {
+      terrainGroup.clear();
+      buildingsGroup.clear();
+
+      for (const k of world.mountains) {
+        const [gx, gz] = k.split(",").map(Number);
+        const h = 2.1 + ((gx * 3 + gz * 5) % 3) * 0.65;
+        const peak = new THREE.Mesh(
+          new THREE.ConeGeometry(1.35, h, 6),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 })
+        );
+        peak.position.set(OFFSET + gx * CELL, h / 2, OFFSET + gz * CELL);
+        peak.castShadow = true;
+        terrainGroup.add(peak);
+      }
+
+      for (const b of world.buildings) {
+        const maxHp = BUILD_INFO[b.type].hp;
+        if (typeof b.maxHp !== "number") b.maxHp = maxHp;
+        if (typeof b.hp !== "number") b.hp = b.maxHp;
+        const m = makeBuildingMesh(b.type, b.rot || 0);
+        m.position.set(OFFSET + b.gx * CELL, 0, OFFSET + b.gz * CELL);
+        buildingsGroup.add(m);
+      }
+    }
+
+    function syncLocalActors() {
+      actorsGroup.clear();
+      localActors.length = 0;
+      const soldierCount = Math.min(12, Math.max(0, Math.ceil(world.army / 2)));
+      const civCount = Math.min(6, Math.max(0, Math.floor(world.population / 8)));
+      const colorNum = new THREE.Color(world.color || "#0ea5e9").getHex();
+
+      for (let i = 0; i < soldierCount; i++) {
+        const mesh = makeTinyPersonMesh("soldier", colorNum);
+        const angle = (i / Math.max(1, soldierCount)) * Math.PI * 2;
+        mesh.position.set(Math.cos(angle) * 8, 0.05, Math.sin(angle) * 8);
+        actorsGroup.add(mesh);
+        localActors.push({
+          mesh, role: "soldier", hp: 40, maxHp: 40,
+          targetPos: new THREE.Vector3(Math.cos(angle) * 11, 0.05, Math.sin(angle) * 11),
+          speed: 4.2, phase: Math.random() * 10,
+          attackBuildingIdx: -1, attackCooldown: 0
+        });
+      }
+      for (let i = 0; i < civCount; i++) {
+        const mesh = makeTinyPersonMesh("civilian", 0x94a3b8);
+        const angle = (i / Math.max(1, civCount)) * Math.PI * 2 + 0.4;
+        mesh.position.set(Math.cos(angle) * 5, 0.05, Math.sin(angle) * 5);
+        actorsGroup.add(mesh);
+        localActors.push({
+          mesh, role: "civilian", hp: 20, maxHp: 20,
+          targetPos: new THREE.Vector3(Math.cos(angle) * 9, 0.05, Math.sin(angle) * 9),
+          speed: 1.8, phase: Math.random() * 10,
+          attackBuildingIdx: -1, attackCooldown: 0
+        });
+      }
+    }
+
+    function gatherSoldiersAt(worldPos) {
+      rallyPoint = worldPos.clone();
+      rallyMarker.position.set(worldPos.x, 0.08, worldPos.z);
+      rallyMarker.visible = true;
+      const soldiers = localActors.filter(a => a.role === "soldier");
+      soldiers.forEach((s, idx) => {
+        const ang = (idx / Math.max(1, soldiers.length)) * Math.PI * 2;
+        const r = soldiers.length === 1 ? 0 : 1.4;
+        s.targetPos.set(worldPos.x + Math.cos(ang) * r, 0.05, worldPos.z + Math.sin(ang) * r);
+        s.attackBuildingIdx = -1;
+      });
+    }
+
+    function directSoldiersToBuilding(bIdx) {
+      const b = world.buildings[bIdx];
+      if (!b) return;
+      const bx = OFFSET + b.gx * CELL;
+      const bz = OFFSET + b.gz * CELL;
+      gatherSoldiersAt(new THREE.Vector3(bx, 0.05, bz));
+      const soldiers = localActors.filter(a => a.role === "soldier");
+      soldiers.forEach(s => { s.attackBuildingIdx = bIdx; s.attackCooldown = 0.25; });
+      toast(`🎯 Askerler ${BUILD_INFO[b.type].label} hedefine yönlendirildi!`);
+    }
+
+    function spreadSoldiersEverywhere() {
+      if (spreadCooldown > 0) {
+        return toast(`⏳ Dağılma emri için ${Math.ceil(spreadCooldown)}s bekle!`);
+      }
+      if (isBorderBlockedByMountains(world.mountains, world.buildings)) {
+        return toast("⛰️ Çevre dağlarla kapalı! Önce en az 1 dağ patlat veya Tünel kur.");
+      }
+      const soldiers = localActors.filter(a => a.role === "soldier");
+      if (soldiers.length === 0) return toast("Asker yok!");
+
+      gatherOrderActive = false;
+      rallyPoint = null;
+      rallyMarker.visible = false;
+      spreadCooldown = 6;
+
+      if (world.buildings.length > 0) {
+        soldiers.forEach((s, i) => {
+          const bIdx = i % world.buildings.length;
+          const b = world.buildings[bIdx];
+          s.attackBuildingIdx = bIdx;
+          s.attackCooldown = 0.2;
+          const ang = (i / soldiers.length) * Math.PI * 2;
+          s.targetPos.set(OFFSET + b.gx * CELL + Math.cos(ang) * 1.6, 0.05, OFFSET + b.gz * CELL + Math.sin(ang) * 1.6);
+        });
+      }
+
+      if (world.mode === "multi" && remoteNations.size > 0 && world.army >= 5) {
+        const targets = [...remoteNations.keys()];
+        const perTarget = Math.max(2, Math.floor(world.army / targets.length));
+        for (const tid of targets) {
+          launchRaidAtNation(tid, perTarget, false);
+        }
+        toast(`💥 Askerler ${targets.length} ülkeye paylaştırıldı ve binalara dağıldı!`);
+      } else {
+        toast(`💥 Askerler tüm binalara dağılıp saldırıya geçti!`);
+      }
+    }
+
+    function recallSoldiersHome(focusCamera = false) {
+      rallyPoint = null;
+      gatherOrderActive = false;
+      rallyMarker.visible = false;
+      document.getElementById("gatherBtn")?.classList.remove("active");
+
+      const soldiers = localActors.filter(a => a.role === "soldier");
+      soldiers.forEach((s, idx) => {
+        const angle = (idx / Math.max(1, soldiers.length)) * Math.PI * 2;
+        s.attackBuildingIdx = -1;
+        s.attackCooldown = 0;
+        s.targetPos.set(Math.cos(angle) * 8.5, 0.05, Math.sin(angle) * 8.5);
+      });
+
+      if (focusCamera) {
+        camTarget.set(0, 0, 0);
+        updateCamera();
+        toast("🏠 Kamera ve askerler ülkeye geri çekildi!");
+      } else {
+        toast("↩️ Askerler ülkeye geri çekildi!");
+      }
+    }
+
+    function launchRaidAtNation(targetId, damage, focusPeople = false) {
+      if (isBorderBlockedByMountains(world.mountains, world.buildings)) {
+        toast("⛰️ Ülkenin çevresi dağlarla kapalı! Önce en az 1 dağ patlat veya Tünel kur.");
+        return;
+      }
+
+      const targetData = remoteNations.get(targetId);
+      const targetGrp = remoteGroups.get(targetId);
+      if (!targetData || !targetGrp) return;
+
+      const origin = new THREE.Vector3(0, 1.2, 0);
+      const destCenter = new THREE.Vector3(targetGrp.position.x, 0.8, targetGrp.position.z);
+      const defenderArmy = Math.max(0, Number(targetData.army || 0));
+      const ratio = damage / Math.max(1, defenderArmy + 1);
+      const shots = Math.min(6, Math.max(1, Math.round(ratio * 3)));
+
+      for (let i = 0; i < shots; i++) {
+        const offset = new THREE.Vector3((Math.random() - 0.5) * 14, 0.4, (Math.random() - 0.5) * 14);
+        const hitPos = destCenter.clone().add(offset);
+        setTimeout(() => {
+          spawnProjectile(origin, hitPos, ratio >= 1 ? 0xfbbf24 : 0x94a3b8, () => {
+            spawnBurst(hitPos, ratio >= 1 ? 0xf97316 : 0x64748b);
+            const bar = createHpBar(hitPos.clone().add(new THREE.Vector3(0, 1.6, 0)), Math.min(1, ratio), 2.0);
+            setHpBarRatio(bar, Math.max(0.1, 1 - (i + 1) / (shots + 1)));
+          });
+        }, i * 180);
+      }
+
+      channel?.postMessage({
+        type: "war_raid",
+        from: clientId,
+        fromName: world.countryName,
+        to: targetId,
+        attackerArmy: damage,
+        damage,
+        focusPeople
+      });
+    }
+
+    function connectRoom() {
+      remoteNations.clear();
+      for (const grp of remoteGroups.values()) scene.remove(grp);
+      remoteGroups.clear();
+      remoteActors.clear();
+      renderNationsBar();
+
+      if (channel) channel.close();
+      channel = new BroadcastChannel("ulke_tycoon_room_" + world.room);
+      channel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.from === clientId) return;
+        if (msg.type === "state") {
+          remoteNations.set(msg.from, { ...msg.payload, ts: Date.now() });
+          renderNationsBar();
+          syncRemoteVisuals();
+        } else if (msg.type === "war_declare" && msg.to === clientId) {
+          warTargetId = msg.from; warTimer = 30;
+          updateHUD();
+          toast(`🔥 ${msg.fromName} savaş açtı!`);
+        } else if (msg.type === "war_ceasefire" && msg.to === clientId) {
+          if (warTargetId === msg.from) { warTargetId = null; warTimer = 0; renderNationsBar(); updateHUD(); }
+          toast(`🏳️ ${msg.fromName} ateşkes ilan etti.`);
+        } else if (msg.type === "war_raid" && msg.to === clientId) {
+          const attackerGrp = remoteGroups.get(msg.from);
+          const attackerPos = attackerGrp ? attackerGrp.position.clone().add(new THREE.Vector3(0, 1.2, 0)) : new THREE.Vector3(50, 4, 0);
+          const atkArmy = Math.max(1, Number(msg.attackerArmy ?? msg.damage ?? 1));
+          const defArmy = Math.max(0, world.army);
+          const wallDef = Math.min(0.65, wallCount() * 0.08);
+          const mountainShield = (wallCount() === 0 && isBorderBlockedByMountains(world.mountains, world.buildings)) ? 0.55 : 0;
+          const effectiveDef = defArmy * (1 + (wallDef + mountainShield) * 2.2);
+
+          const attackerWon = atkArmy > effectiveDef;
+          const defLoss = attackerWon
+            ? Math.min(world.army, Math.max(2, Math.ceil(defArmy * 0.6)))
+            : Math.min(world.army, Math.max(1, Math.floor(atkArmy * 0.35)));
+          const atkLoss = attackerWon
+            ? Math.min(atkArmy, Math.max(1, Math.floor(defArmy * 0.35)))
+            : Math.min(atkArmy, Math.max(2, Math.ceil(atkArmy * 0.6)));
+
+          world.army = Math.max(0, world.army - defLoss);
+          syncLocalActors();
+
+          if (attackerWon && !msg.focusPeople && world.buildings.length > 0) {
+            const bIdx = Math.floor(Math.random() * world.buildings.length);
+            const b = world.buildings[bIdx];
+            const bWorldPos = new THREE.Vector3(OFFSET + b.gx * CELL, 1.2, OFFSET + b.gz * CELL);
+            const dmg = Math.max(25, Math.floor((atkArmy - effectiveDef) * 18));
+            spawnProjectile(attackerPos, bWorldPos, 0xfb923c, () => {
+              b.hp = (b.hp ?? BUILD_INFO[b.type].hp) - dmg;
+              spawnBurst(bWorldPos, 0xf97316);
+              createHpBar(bWorldPos.clone().add(new THREE.Vector3(0, 1.6, 0)), b.hp / (b.maxHp || BUILD_INFO[b.type].hp), 2.8);
+              if (b.hp <= 0) {
+                world.buildings.splice(bIdx, 1);
+                rebuildTerrainAndBuildings();
+                recalcStats();
+                toast(`💥 ${msg.fromName} üstün geldi; ${BUILD_INFO[b.type].label} yıkıldı!`);
+              }
+              updateHUD();
+              broadcastState();
+            });
+          } else if (attackerWon && msg.focusPeople && localActors.length > 0) {
+            const victim = localActors[Math.floor(Math.random() * localActors.length)];
+            const pos = victim.mesh.position.clone().add(new THREE.Vector3(0, 0.4, 0));
+            spawnProjectile(attackerPos, pos, 0xf43f5e, () => {
+              victim.hp = 0;
+              spawnBurst(pos, 0xf43f5e);
+              actorsGroup.remove(victim.mesh);
+              const idx = localActors.indexOf(victim);
+              if (idx !== -1) localActors.splice(idx, 1);
+              world.population = Math.max(0, world.population - 1);
+              world.leftCount += 1;
+              updateHUD();
+            });
+          } else {
+            toast(`🛡️ ${msg.fromName} akınını püskürttün! (-${defLoss} asker)`);
+          }
+
+          channel?.postMessage({
+            type: "war_result",
+            from: clientId,
+            fromName: world.countryName,
+            to: msg.from,
+            won: !attackerWon,
+            atkLoss,
+            lootGold: !attackerWon ? Math.min(120, 25 + defArmy * 4) : 0
+          });
+          updateHUD();
+          broadcastState();
+        } else if (msg.type === "war_result" && msg.to === clientId) {
+          world.army = Math.max(0, world.army - (msg.atkLoss || 0));
+          if (msg.won) {
+            world.gold += msg.lootGold || 0;
+            toast(`🏆 ${msg.fromName} fethedildi! +${msg.lootGold || 0} altın, -${msg.atkLoss || 0} asker`);
+          } else {
+            toast(`🏳️ ${msg.fromName} savunması daha güçlüydü! Akın kaybedildi (-${msg.atkLoss || 0} asker)`);
+          }
+          syncLocalActors();
+          updateHUD();
+          broadcastState();
+        }
+      };
+      broadcastState();
+    }
+
+    function broadcastState() {
+      if (world.mode !== "multi" || !channel) return;
+      channel.postMessage({
+        type: "state",
+        from: clientId,
+        payload: {
+          countryName: world.countryName,
+          color: world.color,
+          army: world.army,
+          population: world.population,
+          buildings: world.buildings
+        }
+      });
+    }
+
+    function syncRemoteVisuals() {
+      if (world.mode !== "multi") return;
+      const ids = [...remoteNations.keys()];
+      for (const [id, grp] of remoteGroups) {
+        if (!remoteNations.has(id)) {
+          scene.remove(grp);
+          remoteGroups.delete(id);
+          remoteActors.delete(id);
+        }
+      }
+      ids.forEach((id, idx) => {
+        const data = remoteNations.get(id);
+        let grp = remoteGroups.get(id);
+        if (!grp) {
+          grp = new THREE.Group();
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(16, 18, 2.2, 32),
+            new THREE.MeshStandardMaterial({ color: new THREE.Color(data.color || "#a855f7") })
+          );
+          base.position.y = -1.3;
+          grp.add(base);
+          const bGroup = new THREE.Group();
+          bGroup.name = "buildings";
+          grp.add(bGroup);
+          const aGroup = new THREE.Group();
+          aGroup.name = "actors";
+          grp.add(aGroup);
+          scene.add(grp);
+          remoteGroups.set(id, grp);
+        }
+        const angle = (idx / Math.max(1, ids.length)) * Math.PI * 2;
+        grp.position.set(Math.cos(angle) * 62, 0, Math.sin(angle) * 62);
+        data._pos = { x: grp.position.x, z: grp.position.z };
+
+        const bGroup = grp.getObjectByName("buildings");
+        bGroup.clear();
+        for (const b of (data.buildings || [])) {
+          const m = makeBuildingMesh(b.type, b.rot || 0);
+          m.position.set(OFFSET + b.gx * CELL, 0, OFFSET + b.gz * CELL);
+          bGroup.add(m);
+        }
+
+        const aGroup = grp.getObjectByName("actors");
+        aGroup.clear();
+        const list = [];
+        const colorNum = new THREE.Color(data.color || "#a855f7").getHex();
+        const sCount = Math.min(8, Math.max(1, Math.ceil((data.army || 2) / 2)));
+        for (let i = 0; i < sCount; i++) {
+          const mesh = makeTinyPersonMesh("soldier", colorNum);
+          const a = (i / sCount) * Math.PI * 2;
+          mesh.position.set(Math.cos(a) * 8, 0.05, Math.sin(a) * 8);
+          aGroup.add(mesh);
+          list.push({
+            mesh, role: "soldier", hp: 40, maxHp: 40,
+            targetPos: new THREE.Vector3(Math.cos(a) * 10, 0.05, Math.sin(a) * 10),
+            speed: 3.1, phase: Math.random() * 10,
+            attackBuildingIdx: -1, attackCooldown: 0
+          });
+        }
+        remoteActors.set(id, list);
+      });
+    }
+
+    const REQ_POOL = [
+      { type: "house",    text: "Daha fazla ev istiyor",   happy: 7 },
+      { type: "hospital", text: "Hastane talep ediyor",    happy: 12 },
+      { type: "tunnel",   text: "Ulaşım tüneli istiyor",   happy: 9 },
+      { type: "wall",     text: "Savunma duvarı istiyor",  happy: 5 }
+    ];
+    function generateRequests(count = 2) {
+      while (world.requests.length < count) {
+        const pick = REQ_POOL[Math.floor(Math.random() * REQ_POOL.length)];
+        world.requests.push({ ...pick, id: Math.random().toString(36).slice(2, 7) });
+      }
+      renderRequests();
+    }
+    function renderRequests() {
+      const box = document.getElementById("reqList");
+      box.innerHTML = "";
+      for (const r of world.requests) {
+        const row = document.createElement("div");
+        row.className = "req-item";
+        row.innerHTML = `<span>• ${r.text}</span>`;
+        const btn = document.createElement("button");
+        btn.textContent = "Onayla";
+        btn.onclick = () => {
+          if (!world.buildings.some(b => b.type === r.type)) {
+            return toast(`Önce ${BUILD_INFO[r.type].label} kur!`);
+          }
+          world.requests = world.requests.filter(x => x.id !== r.id);
+          world.bonusHappy += r.happy;
+          recalcStats();
+          generateRequests(2);
+          updateHUD();
+          toast(`😊 Mutluluk +${r.happy}% (para verilmez)`);
+        };
+        row.appendChild(btn);
+        box.appendChild(row);
+      }
+    }
+
+    function renderNationsBar() {
+      const bar = document.getElementById("nationsBar");
+      bar.innerHTML = "";
+      const me = document.createElement("div");
+      me.className = "nation-pill mine";
+      me.textContent = `🏳️ ${world.countryName} (Sen)`;
+      bar.appendChild(me);
+      const now = Date.now();
+      let removedAny = false;
+      for (const [id, data] of remoteNations) {
+        if (now - data.ts > 15000) {
+          remoteNations.delete(id);
+          if (warTargetId === id) { warTargetId = null; warTimer = 0; }
+          removedAny = true;
+          continue;
+        }
+        const pill = document.createElement("div");
+        pill.className = "nation-pill" + (warTargetId === id ? " enemy" : "");
+        pill.textContent = `${data.countryName} • ⚔️${data.army}`;
+        const vBtn = document.createElement("button");
+        vBtn.textContent = "Gör";
+        vBtn.onclick = () => { if (data._pos) { camTarget.set(data._pos.x, 0, data._pos.z); updateCamera(); } };
+        const wBtn = document.createElement("button");
+        wBtn.textContent = warTargetId === id ? "Akın" : "Savaş Aç";
+        wBtn.className = "war";
+        wBtn.onclick = () => {
+          if (warTargetId !== id) {
+            warTargetId = id; warTimer = 30;
+            channel?.postMessage({ type: "war_declare", from: clientId, fromName: world.countryName, to: id });
+            toast(`🔥 ${data.countryName} ile savaş başladı!`);
+          } else if (world.army >= 5) {
+            launchRaidAtNation(id, world.army, currentTool === "attack_people");
+          } else toast("En az 5 asker gerekli!");
+          renderNationsBar();
+          updateHUD();
+        };
+        pill.append(vBtn, wBtn);
+        bar.appendChild(pill);
+      }
+      if (removedAny) syncRemoteVisuals();
+    }
+
+    let camYaw = 0.8, camPitch = 0.72, camDist = 34;
+    const camTarget = new THREE.Vector3(0, 0, 0);
+    let orbiting = false, panning = false;
+    let lastPos = { x: 0, y: 0 };
+    const pressedKeys = new Set();
+    const PAN_LIMIT = 95;
+
+    const activePointers = new Map();
+    let gestureMode = "none";
+    let dragDistance = 0;
+    let lastPinchDist = 0;
+
+    function clampCamTarget() {
+      camTarget.x = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, camTarget.x));
+      camTarget.z = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, camTarget.z));
+    }
+
+    function updateCamera() {
+      clampCamTarget();
+      const cp = Math.cos(camPitch);
+      camera.position.set(
+        camTarget.x + camDist * cp * Math.sin(camYaw),
+        camTarget.y + camDist * Math.sin(camPitch),
+        camTarget.z + camDist * cp * Math.cos(camYaw)
+      );
+      camera.lookAt(camTarget);
+    }
+    updateCamera();
+
+    function panCameraByScreen(dx, dy, speed = 1.0) {
+      const right = new THREE.Vector3();
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+      right.crossVectors(forward, camera.up).normalize();
+
+      camTarget.addScaledVector(right, -dx * speed * 0.045 * (camDist / 30));
+      camTarget.addScaledVector(forward, dy * speed * 0.045 * (camDist / 30));
+      updateCamera();
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    function pickTile(cx, cy) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(tiles, false);
+      return hits.length ? hits[0].object.userData : null;
+    }
+
+    function pickRemoteNation(cx, cy) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      for (const [id, grp] of remoteGroups) {
+        const hits = raycaster.intersectObjects(grp.children, true);
+        if (hits.length) return id;
+      }
+      return null;
+    }
+
+    function handleTileAction(cx, cy) {
+      const remoteId = pickRemoteNation(cx, cy);
+      if (remoteId && (currentTool === "target_building" || currentTool === "attack_people")) {
+        if (world.army < 5) return toast("Rakibe akın için en az 5 asker gerekli!");
+        warTargetId = remoteId;
+        warTimer = 30;
+        launchRaidAtNation(remoteId, world.army, currentTool === "attack_people");
+        renderNationsBar();
+        updateHUD();
+        return;
+      }
+
+      const t = pickTile(cx, cy);
+      if (!t) return;
+      const k = keyOf(t.gx, t.gz);
+      const idx = world.buildings.findIndex(b => b.gx === t.gx && b.gz === t.gz);
+
+      if (gatherOrderActive) {
+        gatherOrderActive = false;
+        document.getElementById("gatherBtn").classList.remove("active");
+        const pos = new THREE.Vector3(OFFSET + t.gx * CELL, 0.05, OFFSET + t.gz * CELL);
+        gatherSoldiersAt(pos);
+        if (idx !== -1) {
+          directSoldiersToBuilding(idx);
+        } else {
+          toast("📍 Askerler seçili noktaya toplandı!");
+        }
+        return;
+      }
+
+      if (currentTool === "target_building") {
+        if (idx === -1) return toast("Bu karede bina yok! Başka bir binaya veya rakip adaya tıkla.");
+        directSoldiersToBuilding(idx);
+        return;
+      }
+
+      if (currentTool === "attack_people") {
+        if (localActors.length === 0 || world.army < 1) return toast("Vurulacak birim veya asker yok!");
+        const victim = localActors[Math.floor(Math.random() * localActors.length)];
+        const origin = new THREE.Vector3(0, 1.5, 0);
+        const pos = victim.mesh.position.clone().add(new THREE.Vector3(0, 0.4, 0));
+        spawnProjectile(origin, pos, 0xef4444, () => {
+          victim.hp -= 20;
+          spawnBurst(pos, 0xef4444);
+          createHpBar(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), Math.max(0, victim.hp / victim.maxHp), 1.6);
+          if (victim.hp <= 0) {
+            actorsGroup.remove(victim.mesh);
+            const vIdx = localActors.indexOf(victim);
+            if (vIdx !== -1) localActors.splice(vIdx, 1);
+            if (victim.role === "soldier") {
+              world.army = Math.max(0, world.army - 1);
+            } else {
+              world.population = Math.max(0, world.population - 1);
+              world.leftCount += 1;
+            }
+            updateHUD();
+            broadcastState();
+          }
+        });
+        toast("🎯 Hedef atışı yapıldı!");
+        return;
+      }
+
+      if (currentTool === "repair") {
+        if (idx === -1) return toast("Bu karede tamir edilecek bina yok!");
+        const b = world.buildings[idx];
+        const maxHp = b.maxHp || BUILD_INFO[b.type].hp;
+        if ((b.hp ?? maxHp) >= maxHp) return toast("Bu bina zaten sağlam!");
+        if (world.gold < 60) return toast("Tamir için 60 altın gerekli!");
+        world.gold -= 60;
+        b.hp = maxHp;
+        updateHUD();
+        broadcastState();
+        return toast(`🔧 ${BUILD_INFO[b.type].label} tamir edildi!`);
+      }
+
+      if (currentTool === "blast") {
+        if (!world.mountains.has(k)) return toast("Bu karede dağ yok!");
+        if (world.gold < 140) return toast("140 altın gerekli!");
+        world.gold -= 140;
+        world.mountains.delete(k);
+        spawnBurst(new THREE.Vector3(OFFSET + t.gx * CELL, 1.2, OFFSET + t.gz * CELL), 0xf97316);
+        rebuildTerrainAndBuildings();
+        updateHUD();
+        return toast("💣 Dağ patlatıldı!");
+      }
+
+      if (currentTool === "demolish") {
+        if (idx !== -1) {
+          const b = world.buildings[idx];
+          world.gold += Math.round(BUILD_INFO[b.type].cost * 0.5);
+          world.buildings.splice(idx, 1);
+          rallyPoint = null;
+          rallyMarker.visible = false;
+          rebuildTerrainAndBuildings();
+          recalcStats();
+          updateHUD();
+          toast(`${BUILD_INFO[b.type].label} yıkıldı.`);
+        }
+        return;
+      }
+
+      if (world.mountains.has(k) && currentTool !== "tunnel") {
+        return toast("Önce dağı patlat veya Tünel kur!");
+      }
+      if (idx !== -1) return toast("Kare dolu!");
+
+      const info = BUILD_INFO[currentTool];
+      if (world.gold < info.cost) return toast("Yetersiz altın!");
+      world.gold -= info.cost;
+      world.buildings.push({ gx: t.gx, gz: t.gz, type: currentTool, rot: currentRot, hp: info.hp, maxHp: info.hp });
+      if (currentTool === "tunnel") world.mountains.delete(k);
+      rallyPoint = null;
+      rallyMarker.visible = false;
+      rebuildTerrainAndBuildings();
+      syncLocalActors();
+      recalcStats();
+      updateHUD();
+      broadcastState();
+      toast(`${info.label} kuruldu.`);
+    }
+
+    function getTouchDistance() {
+      const pts = [...activePointers.values()];
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (isGameOver) return;
+      renderer.domElement.setPointerCapture?.(e.pointerId);
+
+      if (e.pointerType === "touch") {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+        if (activePointers.size === 1) {
+          gestureMode = "orbit";
+          dragDistance = 0;
+          lastPos = { x: e.clientX, y: e.clientY };
+        } else if (activePointers.size >= 2) {
+          gestureMode = "pinch";
+          lastPinchDist = getTouchDistance();
+        }
+        return;
+      }
+
+      if (e.button === 1) {
+        e.preventDefault();
+        panning = true;
+        gestureMode = "pan";
+        lastPos = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      if (e.button === 2 || e.shiftKey) {
+        orbiting = true;
+        gestureMode = "orbit";
+        lastPos = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      if (e.button === 0) {
+        orbiting = true;
+        gestureMode = "orbit";
+        dragDistance = 0;
+        lastPos = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") {
+        if (!activePointers.has(e.pointerId)) return;
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: prev.startX, startY: prev.startY });
+
+        if (activePointers.size >= 2) {
+          gestureMode = "pinch";
+          const dist = getTouchDistance();
+          if (lastPinchDist > 0) {
+            camDist = Math.max(12, Math.min(95, camDist - (dist - lastPinchDist) * 0.08));
+            updateCamera();
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
+        if (gestureMode === "orbit") {
+          dragDistance += Math.hypot(dx, dy);
+          camYaw -= dx * 0.0085;
+          camPitch = Math.max(0.22, Math.min(1.32, camPitch + dy * 0.0085));
+          updateCamera();
+        }
+        return;
+      }
+
+      if (orbiting) {
+        const dx = e.clientX - lastPos.x;
+        const dy = e.clientY - lastPos.y;
+        dragDistance += Math.hypot(dx, dy);
+        lastPos = { x: e.clientX, y: e.clientY };
+        if (dragDistance > 5) {
+          camYaw -= dx * 0.008;
+          camPitch = Math.max(0.22, Math.min(1.32, camPitch + dy * 0.008));
+          updateCamera();
+        }
+        return;
+      }
+      if (panning) {
+        const dx = e.clientX - lastPos.x;
+        const dy = e.clientY - lastPos.y;
+        lastPos = { x: e.clientX, y: e.clientY };
+        panCameraByScreen(dx, dy, 1.0);
+        return;
+      }
+      const t = pickTile(e.clientX, e.clientY);
+      if (t) {
+        hoverBox.visible = true;
+        hoverBox.position.set(OFFSET + t.gx * CELL, 0.06, OFFSET + t.gz * CELL);
+      } else hoverBox.visible = false;
+    });
+
+    function releasePointer(e) {
+      if (e.pointerType === "touch") {
+        const info = activePointers.get(e.pointerId);
+        const wasSingleTap = activePointers.size === 1 && gestureMode === "orbit" && dragDistance < 7;
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 0) {
+          if (wasSingleTap && info && !isGameOver) {
+            handleTileAction(info.x, info.y);
+          }
+          gestureMode = "none";
+          lastPinchDist = 0;
+        } else if (activePointers.size === 1) {
+          const remaining = [...activePointers.values()][0];
+          lastPos = { x: remaining.x, y: remaining.y };
+          gestureMode = "orbit";
+          dragDistance = 10;
+        }
+        return;
+      }
+
+      const wasClick = orbiting && gestureMode === "orbit" && e.button === 0 && !e.shiftKey && dragDistance < 6;
+      orbiting = false;
+      panning = false;
+      gestureMode = "none";
+      if (wasClick && !isGameOver) {
+        handleTileAction(e.clientX, e.clientY);
+      }
+    }
+
+    renderer.domElement.addEventListener("pointerup", releasePointer);
+    renderer.domElement.addEventListener("pointercancel", releasePointer);
+    renderer.domElement.addEventListener("contextmenu", e => e.preventDefault());
+    renderer.domElement.addEventListener("wheel", e => {
+      camDist = Math.max(12, Math.min(95, camDist + e.deltaY * 0.025));
+      updateCamera();
+    }, { passive: true });
+
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      pressedKeys.add(k);
+      if (k === "r") { currentRot = (currentRot + 1) % 4; toast(`Döndürme: ${currentRot * 90}°`); }
+    });
+    window.addEventListener("keyup", e => pressedKeys.delete(e.key.toLowerCase()));
+
+    document.querySelectorAll("#buildBar button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#buildBar button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTool = btn.dataset.build;
+        gatherOrderActive = false;
+        document.getElementById("gatherBtn").classList.remove("active");
+      });
+    });
+    document.getElementById("gatherBtn").addEventListener("click", (e) => {
+      gatherOrderActive = !gatherOrderActive;
+      e.currentTarget.classList.toggle("active", gatherOrderActive);
+      if (gatherOrderActive) {
+        toast("📍 Haritada askerleri toplamak istediğin noktaya veya binaya tıkla!");
+      }
+    });
+    document.getElementById("spreadAttackBtn").addEventListener("click", spreadSoldiersEverywhere);
+    document.getElementById("ceasefireBtn").addEventListener("click", () => {
+      if (!warTargetId) return;
+      const target = warTargetId;
+      warTargetId = null;
+      warTimer = 0;
+      channel?.postMessage({ type: "war_ceasefire", from: clientId, fromName: world.countryName, to: target });
+      renderNationsBar();
+      updateHUD();
+      toast("🏳️ Ateşkes ilan edildi.");
+    });
+    document.getElementById("recallBtn").addEventListener("click", () => recallSoldiersHome(false));
+    document.getElementById("focusMineBtn").addEventListener("click", () => recallSoldiersHome(true));
+    document.getElementById("rotateBtn").addEventListener("click", () => { currentRot = (currentRot + 1) % 4; });
+
+    function recalcStats() {
+      let pop = 10, happy = 88 + world.bonusHappy;
+      for (const b of world.buildings) {
+        pop += BUILD_INFO[b.type].pop;
+        happy += BUILD_INFO[b.type].happy;
+      }
+      world.population = Math.max(0, pop - world.leftCount);
+      world.happiness = Math.max(0, Math.min(100, happy));
+    }
+
+    function factoryCount() { return world.buildings.filter(b => b.type === "factory").length; }
+    function factoryIncomePerSec() { return factoryCount() * FACTORY_GOLD_PER_SEC; }
+    function baseCount() { return world.buildings.filter(b => b.type === "base").length; }
+    function wallCount() { return world.buildings.filter(b => b.type === "wall").length; }
+    function upkeepPerMinute() { return world.army * 3 + baseCount() * 12; }
+
+    function triggerGameOver() {
+      if (isGameOver) return;
+      isGameOver = true;
+      world.leftCount += world.population;
+      world.population = 0;
+      updateHUD();
+      document.getElementById("gameOverModal").style.display = "flex";
+    }
+
+    function updateHUD() {
+      document.getElementById("hudCountry").textContent = world.countryName;
+      document.getElementById("hudGold").textContent = Math.floor(world.gold);
+      document.getElementById("hudFactoryRate").textContent = factoryIncomePerSec() + "/sn";
+      document.getElementById("hudPop").textContent = world.population;
+      document.getElementById("hudHappy").textContent = Math.round(world.happiness) + "%";
+      document.getElementById("hudLeft").textContent = world.leftCount;
+      document.getElementById("hudArmy").textContent = world.army;
+      document.getElementById("hudWalls").textContent = wallCount();
+      document.getElementById("hudBaseTimer").textContent = Math.ceil(world.cycleTimer) + "s";
+      document.getElementById("hudUpkeep").textContent = upkeepPerMinute() + "/dk";
+      document.getElementById("hudWarStatus").style.display = warTargetId ? "flex" : "none";
+      document.getElementById("ceasefireBtn").style.display = warTargetId ? "inline-block" : "none";
+
+      document.getElementById("pPop").textContent = world.population;
+      document.getElementById("pHappy").textContent = Math.round(world.happiness) + "%";
+      document.getElementById("pArmy").textContent = world.army;
+      document.getElementById("pLeft").textContent = world.leftCount;
+    }
+
+    function stepActors(list, dt) {
+      const tileOccupancy = new Map();
+      for (const a of list) {
+        const gx = Math.max(0, Math.min(GRID - 1, Math.round((a.mesh.position.x - OFFSET) / CELL)));
+        const gz = Math.max(0, Math.min(GRID - 1, Math.round((a.mesh.position.z - OFFSET) / CELL)));
+        const tk = keyOf(gx, gz);
+        const count = tileOccupancy.get(tk) || 0;
+
+        a.phase += dt * (a.role === "soldier" ? 7 : 4);
+        const toTarget = a.targetPos.clone().sub(a.mesh.position);
+        const dist = toTarget.length();
+        const crowded = a.role === "soldier" && count >= MAX_SOLDIERS_PER_TILE;
+
+        if (a.role === "soldier" && a.attackBuildingIdx >= 0) {
+          const b = world.buildings[a.attackBuildingIdx];
+          if (!b) {
+            a.attackBuildingIdx = -1;
+          } else {
+            const bPos = new THREE.Vector3(OFFSET + b.gx * CELL, 0.9, OFFSET + b.gz * CELL);
+            const bDist = bPos.distanceTo(a.mesh.position);
+            if (bDist <= 5.2) {
+              a.attackCooldown -= dt;
+              if (a.attackCooldown <= 0) {
+                a.attackCooldown = 1.05;
+                spawnProjectile(a.mesh.position.clone().add(new THREE.Vector3(0, 0.6, 0)), bPos, 0xfb923c, () => {
+                  const targetB = world.buildings[a.attackBuildingIdx];
+                  if (!targetB) return;
+                  targetB.hp = (targetB.hp ?? BUILD_INFO[targetB.type].hp) - 24;
+                  spawnBurst(bPos, 0xf97316);
+                  createHpBar(bPos.clone().add(new THREE.Vector3(0, 1.4, 0)), targetB.hp / (targetB.maxHp || BUILD_INFO[targetB.type].hp), 1.8);
+                  if (targetB.hp <= 0) {
+                    const rmIdx = world.buildings.indexOf(targetB);
+                    if (rmIdx !== -1) {
+                      world.buildings.splice(rmIdx, 1);
+                      rebuildTerrainAndBuildings();
+                      recalcStats();
+                      toast(`💥 ${BUILD_INFO[targetB.type].label} yıkıldı!`);
+                    }
+                    a.attackBuildingIdx = -1;
+                  }
+                });
+              }
+            }
+          }
+        }
+
+        if (dist < 0.8 || (crowded && a.attackBuildingIdx < 0 && !rallyPoint)) {
+          if (!rallyPoint && a.attackBuildingIdx < 0) {
+            const r = 4 + Math.random() * 10;
+            const ang = Math.random() * Math.PI * 2;
+            a.targetPos.set(Math.cos(ang) * r, 0.05, Math.sin(ang) * r);
+          }
+        } else if (dist >= 0.4) {
+          toTarget.normalize();
+          a.mesh.position.addScaledVector(toTarget, a.speed * dt);
+          a.mesh.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+          tileOccupancy.set(tk, count + 1);
+        }
+        a.mesh.position.y = 0.05 + Math.abs(Math.sin(a.phase)) * 0.06;
+      }
+    }
+
+    let last = performance.now(), syncAcc = 0;
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (!isGameOver && document.getElementById("hud").style.display !== "none") {
+        if (spreadCooldown > 0) spreadCooldown = Math.max(0, spreadCooldown - dt);
+
+        const keySpeed = 24 * dt * (camDist / 30);
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+        let moved = false;
+        if (pressedKeys.has("w") || pressedKeys.has("arrowup")) { camTarget.addScaledVector(forward, keySpeed); moved = true; }
+        if (pressedKeys.has("s") || pressedKeys.has("arrowdown")) { camTarget.addScaledVector(forward, -keySpeed); moved = true; }
+        if (pressedKeys.has("a") || pressedKeys.has("arrowleft")) { camTarget.addScaledVector(right, -keySpeed); moved = true; }
+        if (pressedKeys.has("d") || pressedKeys.has("arrowright")) { camTarget.addScaledVector(right, keySpeed); moved = true; }
+        if (moved) updateCamera();
+
+        stepActors(localActors, dt);
+        for (const list of remoteActors.values()) stepActors(list, dt);
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.t += dt * p.speed;
+          const tClamped = Math.min(1, p.t);
+          p.mesh.position.lerpVectors(p.start, p.end, tClamped);
+          p.mesh.position.y += Math.sin(tClamped * Math.PI) * 3.2;
+          if (p.t >= 1) {
+            effectsGroup.remove(p.mesh);
+            p.onHit?.();
+            projectiles.splice(i, 1);
+          }
+        }
+
+        for (let i = floatingBars.length - 1; i >= 0; i--) {
+          const b = floatingBars[i];
+          b.life -= dt;
+          if (b.isBurst) {
+            const s = 1 + (1 - Math.max(0, b.life / b.maxLife)) * 3.2;
+            b.mesh.scale.setScalar(s);
+            b.mesh.material.opacity = Math.max(0, b.life / b.maxLife);
+          } else {
+            b.mesh.lookAt(camera.position);
+          }
+          if (b.life <= 0) {
+            effectsGroup.remove(b.mesh);
+            floatingBars.splice(i, 1);
+          }
+        }
+
+        world.gold += factoryIncomePerSec() * dt;
+
+        if (world.happiness <= 20) {
+          triggerGameOver();
+        } else if (world.happiness < 60 && world.population > 0) {
+          world.leaveAcc += dt;
+          if (world.leaveAcc >= 60) {
+            world.leaveAcc = 0;
+            let rate = 1;
+            if (world.happiness < 30) rate = 20;
+            else if (world.happiness < 40) rate = 10;
+            else if (world.happiness < 50) rate = 5;
+            const leaving = Math.min(world.population, rate);
+            world.leftCount += leaving;
+            world.population = Math.max(0, world.population - leaving);
+            toast(`🧳 Mutluluk %${Math.round(world.happiness)}: ${leaving} kişi ülkeden ayrıldı!`);
+            if (world.population <= 0) triggerGameOver();
+          }
+        } else {
+          world.leaveAcc = 0;
+        }
+
+        world.cycleTimer -= dt;
+        if (world.cycleTimer <= 0) {
+          world.cycleTimer = 60;
+          const bCount = baseCount();
+          if (bCount > 0) {
+            world.army += bCount * 5;
+            syncLocalActors();
+            toast(`🎖️ Askeri alan +${bCount * 5} asker yetiştirdi!`);
+          }
+        }
+
+        world.upkeepAcc += dt;
+        if (world.upkeepAcc >= 60) {
+          world.upkeepAcc = 0;
+          const wage = upkeepPerMinute();
+          if (wage > 0) {
+            if (world.gold >= wage) {
+              world.gold -= wage;
+              toast(`💸 Asker/alan maaşı ödendi: -${wage}`);
+            } else {
+              const deserters = Math.min(world.army, 2);
+              world.army -= deserters;
+              syncLocalActors();
+              toast(`⚠️ Maaş ödenemedi! ${deserters} asker ayrıldı.`);
+            }
+          }
+        }
+
+        if (warTargetId) {
+          warTimer -= dt;
+          if (warTimer <= 0) { warTargetId = null; renderNationsBar(); }
+        }
+
+        syncAcc += dt;
+        if (syncAcc >= 2.5) { syncAcc = 0; broadcastState(); renderNationsBar(); }
+        updateHUD();
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
